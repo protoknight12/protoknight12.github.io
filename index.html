@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boyan Lazarov — terminal</title>
+<style>
+  :root { --bg:#0c0f0a; --fg:#c8f7c5; --dim:#6a8f67; --acc:#7fdbff; --warn:#ffd166; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 "Cascadia Code", Consolas, "Courier New", monospace; }
+  #term { max-width:900px; margin:0 auto; padding:24px 16px 40vh; white-space:pre-wrap; word-break:break-word; }
+  a { color:var(--acc); }
+  .dim { color:var(--dim); } .acc { color:var(--acc); } .warn { color:var(--warn); }
+  .line { display:flex; gap:.6ch; }
+  .ps { color:var(--warn); flex:none; }
+  #cmd { flex:1; background:none; border:0; outline:0; color:inherit; font:inherit; caret-color:var(--fg); padding:0; }
+  .cmdlink { cursor:pointer; text-decoration:underline dotted; color:var(--acc); }
+</style>
+</head>
+<body>
+<div id="term"><div id="out"></div><label class="line"><span class="ps">visitor@portfolio:~$</span><input id="cmd" autocomplete="off" spellcheck="false" autofocus aria-label="command"></label></div>
+<script src="math games/games.js"></script>
+<script>
+const NAME = "Boyan Lazarov";
+const BIO  = `I build things to understand how they work — from physics engines to web scrapers.
+
+Interests:
+  > Programming   > Math   > Physics
+  > Taxonomy      > Military history & tech`;
+const GH   = "protoknight12";
+const LINKS = {
+  github: "https://github.com/protoknight12",
+  instagram: "https://www.instagram.com/boyan_lzrv/",
+};
+
+const out = document.getElementById("out"), cmd = document.getElementById("cmd");
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const print = html => { const d = document.createElement("div"); d.innerHTML = html; out.append(d); d.scrollIntoView({block:"end"}); };
+const c = name => `<span class="cmdlink" data-cmd="${name}">${name}</span>`;
+
+const commands = {
+  help: () => print(
+`Available commands:
+  ${c("about")}      who I am
+  ${c("projects")}   my GitHub repos
+  ${c("games")}      math & STEM games
+  ${c("links")}      where to find me
+  ${c("clear")}      clear the screen`),
+  about: () => print(
+`<span class="acc">${esc(NAME)}</span>
+${esc(BIO)}
+
+GitHub: <a href="${LINKS.github}" target="_blank" rel="noopener">${GH}</a>`),
+  whoami: () => commands.about(),
+  links: () => print(Object.entries(LINKS).map(([k, u]) =>
+    `  ${k.padEnd(10)} <a href="${u}" target="_blank" rel="noopener">${u}</a>`).join("\n")),
+  projects: async () => {
+    print(`<span class="dim">fetching github.com/${GH} ...</span>`);
+    try {
+      const r = await fetch(`https://api.github.com/users/${GH}/repos?sort=updated&per_page=100`);
+      if (!r.ok) throw new Error(r.status);
+      const repos = (await r.json()).filter(x => !x.fork);
+      print(repos.length ? repos.map(x =>
+        `<a href="${x.html_url}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.language ? ` <span class="dim">[${esc(x.language)}]</span>` : ""}${x.stargazers_count ? ` <span class="warn">★${x.stargazers_count}</span>` : ""}\n  <span class="dim">${esc(x.description || "no description")}</span>`
+      ).join("\n") : "No public repos yet.");
+    } catch (e) {
+      print(`<span class="warn">Couldn't reach GitHub (${esc(e.message)}).</span> See <a href="${LINKS.github}" target="_blank" rel="noopener">${LINKS.github}</a>`);
+    }
+  },
+  games: () => {
+    const g = window.GAMES || [];
+    print(g.length ? "Math & STEM games:\n" + g.map(x =>
+      `  <a href="math games/${encodeURIComponent(x.folder)}/index.html">${esc(x.name)}</a>  <span class="dim">${esc(x.desc || "")}</span>`).join("\n")
+      : `<span class="dim">No games yet — coming soon.</span>`);
+  },
+  clear: () => { out.innerHTML = ""; },
+};
+
+const history = []; let hi = 0;
+function run(input) {
+  const line = input.trim();
+  print(`<span class="ps">visitor@portfolio:~$</span> ${esc(line)}`);
+  if (!line) return;
+  history.push(line); hi = history.length;
+  const fn = commands[line.split(/\s+/)[0].toLowerCase()];
+  fn ? fn() : print(`command not found: ${esc(line)} — type ${c("help")}`);
+}
+
+cmd.addEventListener("keydown", e => {
+  if (e.key === "Enter") { run(cmd.value); cmd.value = ""; }
+  else if (e.key === "ArrowUp" && hi > 0) { cmd.value = history[--hi]; e.preventDefault(); }
+  else if (e.key === "ArrowDown") { cmd.value = history[++hi] ?? ""; hi = Math.min(hi, history.length); }
+  else if (e.key === "Tab") { e.preventDefault(); const m = Object.keys(commands).find(k => k.startsWith(cmd.value)); if (m) cmd.value = m; }
+});
+document.addEventListener("click", e => {
+  if (e.target.dataset.cmd) run(e.target.dataset.cmd);
+  if (!getSelection().toString() && e.target.tagName !== "A") cmd.focus();
+});
+
+print(`<span class="acc">Welcome to ${esc(NAME)}'s portfolio.</span> Type ${c("help")} or click a command.\n`);
+run("about");
+</script>
+</body>
+</html>
