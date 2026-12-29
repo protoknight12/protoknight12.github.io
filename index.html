@@ -76,6 +76,7 @@ GitHub: <a href="${LINKS.github}" target="_blank" rel="noopener">${GH}</a>`),
   clear: () => { out.innerHTML = ""; },
 };
 
+try { sessionStorage.setItem('from-portfolio', '1'); } catch {} // games that open only from here look for this
 const history = []; let hi = 0;
 function run(input) {
   const line = input.trim();
